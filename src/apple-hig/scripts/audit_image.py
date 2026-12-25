@@ -9,6 +9,10 @@ Whoever looks at the picture writes the boxes, in image pixels, as a JSON spec:
      {"label": "Close button", "kind": "target", "box": [x, y, w, h]},                          the tappable area as drawn
      {"label": "Two prominent buttons", "kind": "note", "list": "differs", "box": [x, y, w, h], "why": "", "fix": "", "page": "buttons"}]}
 
+Add "system": true to an item the system draws: a system color, or a standard component nobody restyled. Know it from
+the code, never from the look. Its findings go to "Differs": the app did not choose the value, and system colors have a
+stronger version for Increase Contrast.
+
 Contrast limits: 4.5:1 for text up to 17 pt; 3:1 from 18 pt and for bold text [accessibility]. Icons use 3:1, which is
 WCAG 1.4.11, not a number the HIG gives. A ratio within 0.3 of the limit is marked borderline: it is a pixel estimate.
 
@@ -108,6 +112,10 @@ def main() -> int:
         if not isinstance(box, list) or len(box) != 4 or not all(isinstance(v, (int, float)) for v in box):
             raise SystemExit(f"{item.get('label', item['kind'])} needs a box: [x, y, width, height] in image pixels")
         new, seen, note = check(img, item, scale, lim)
+        if item.get("system") is True and item["kind"] != "note":
+            for f in new:
+                f.update(list="differs", severity="minor", why=f["why"] + " The system draws this part, so it is not a fault of the app.",
+                         fix="Nothing to correct. Look at it with Increase Contrast and larger text; if the content matters, use a stronger system style.")
         found += new
         measured += [seen] if seen else []
         missing += [note] if note else []

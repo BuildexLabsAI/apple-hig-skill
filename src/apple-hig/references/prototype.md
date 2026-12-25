@@ -17,6 +17,7 @@ phone, two on a wide iPad), a sheet with a form, search, and empty states.
 - Follow `platform-swiftui.md`. Text styles, semantic colors and standard spacing; no fixed sizes for text.
 - Give every icon-only button a title: `Button("Add Note", systemImage: "plus")` shows the symbol in a toolbar and
   keeps the name for VoiceOver.
+- The brand's `font_design` reaches the content. Navigation titles stay in SF Pro, because the system draws them.
 - Sample content is marked as sample. List every placeholder in the hand-over.
 - Build the states of the screen plan too: empty, loading, error.
 - Add each tab to the `Place` list: a launch argument then opens it, `-screen saved`.
@@ -38,7 +39,7 @@ section 2, and tap through the main task from start to end.
 ## Check it before showing it
 1. `audit_code.py <folder> --out <dir>`: 0 Broken.
 2. `colors-report.md`: no FAIL.
-3. Screenshots, light and dark, default and largest text: nothing cut, nothing covered; measure pale text with
+3. Screenshots, light and dark, default and largest text, taken after the app has drawn itself: nothing cut, nothing covered; measure pale text with
    `audit_image.py`.
 4. VoiceOver names: the simulator's accessibility tree, or the Accessibility Inspector in Xcode.
 

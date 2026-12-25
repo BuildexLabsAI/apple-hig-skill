@@ -2,7 +2,7 @@
 
     python3 scripts/check_prototype.py
 
-Needs Xcode with an iOS 26 or later simulator of both kinds. Each tab is opened in light, in dark, and at the largest
+Needs Pillow, and Xcode with an iOS 26 or later simulator of both kinds. Each tab is opened in light, in dark, and at the largest
 text size. Pictures go to outputs/prototype-shots/. Exit code 1 when the app does not build, does not start or stops.
 Appearance and text size go back to what they were. The simulators stay on, with the app open.
 """
@@ -14,6 +14,8 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = ROOT / "outputs" / "prototype-test"
@@ -53,6 +55,23 @@ def pick(kind: str) -> dict:
     return max(found, key=lambda f: f[:4])[-1]
 
 
+def photograph(udid: str, path: Path, wait=60):
+    """Save the screen once the app has drawn itself: not one flat color, and the same twice in a row."""
+    last, end = None, time.monotonic() + wait
+    while time.monotonic() < end:
+        time.sleep(1)
+        simctl("io", udid, "screenshot", path)
+        with Image.open(path) as shot:
+            # without the status bar, the home indicator and the display's edge
+            box = (shot.width // 20, shot.height // 12, shot.width * 19 // 20, shot.height * 19 // 20)
+            view = shot.convert("RGB").crop(box)
+        flat = all(low == high for low, high in view.getextrema())
+        if not flat and last == view.tobytes():
+            return
+        last = view.tobytes()
+    raise RuntimeError(f"the screen stayed empty or kept changing for {wait} s: {path.name}")
+
+
 def shoot(kind: str, app: Path) -> str:
     device = pick(kind)
     udid = device["udid"]
@@ -65,9 +84,8 @@ def shoot(kind: str, app: Path) -> str:
             simctl("ui", udid, "content_size", text or size)
             for tab in TABS:
                 started = simctl("launch", "--terminate-running-process", udid, BUNDLE, "-screen", tab)
-                time.sleep(2.5)
                 name = f"{kind.lower()}-{tab}-{appearance}{'-largest' if text else ''}.png"
-                simctl("io", udid, "screenshot", SHOTS / name)
+                photograph(udid, SHOTS / name)
                 try:
                     os.kill(int(started.rsplit(":", 1)[1]), 0)
                 except ProcessLookupError:

@@ -4,7 +4,7 @@ An agent skill that designs and audits app interfaces by Apple's Human Interface
 
 ## Commands
 
-- Install: `python3 -m pip install Pillow` (only the picture audit needs it)
+- Install: `python3 -m pip install Pillow` (for the picture audit and `check_prototype.py`)
 - Run: `python3 src/apple-hig/scripts/audit_code.py <project> --out outputs/audit`
 - Test: `python3 tests/run_all.py`
 - One test: `python3 tests/test_audit_code.py`

@@ -28,6 +28,8 @@ struct NotesScreen: View {
             .toolbar {
                 Button("Add Note", systemImage: "plus") { adding = true }
             }
+            // The tab bar has a sidebar button on iPad: a second one next to it would look the same and do another thing.
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             if let index = notes.firstIndex(where: { $0.id == selection }) {
                 NoteDetail(note: $notes[index])
@@ -35,6 +37,7 @@ struct NotesScreen: View {
                 ContentUnavailableView("Select a Note", systemImage: "note.text")
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: $adding) {
             AddNoteSheet { title in
                 notes.insert(Note(id: (notes.map(\.id).max() ?? 0) + 1, title: title, text: ""), at: 0)
