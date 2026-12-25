@@ -3,11 +3,12 @@
 .env.*
 !.env.example
 
-# Personal Claude Code files
+# Personal agent files
 CLAUDE.local.md
 handoff.md
 .claude/settings.local.json
 .claude/worktrees/
+.claude/.cc-writes/
 
 # Operating system junk
 .DS_Store
@@ -22,3 +23,10 @@ coverage/
 __pycache__/
 *.pyc
 .venv/
+xcuserdata/
+
+# Apple's own text: never in git (docs/third-party-notices.md)
+snapshot/
+
+# Evidence and generated examples
+outputs/

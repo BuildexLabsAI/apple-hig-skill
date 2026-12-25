@@ -1,17 +1,41 @@
-# repo-name
+# apple-hig-skill
 
-One sentence: what this repository is.
+An agent skill that designs and audits app interfaces by Apple's Human Interface Guidelines, brand first.
 
 ## Commands
 
-- Install: `command`
-- Run: `command`
-- Test: `command`
-- Sanity check: `a fast command that proves the repository works`
+- Install: `python3 -m pip install Pillow` (only the picture audit needs it)
+- Run: `python3 src/apple-hig/scripts/audit_code.py <project> --out outputs/audit`
+- Test: `python3 tests/run_all.py`
+- One test: `python3 tests/test_audit_code.py`
+- Prototype on simulators, with screenshots: `python3 scripts/check_prototype.py` (needs Xcode, outside any sandbox)
+- Sanity check: `python3 tests/test_audit_code.py` (seconds, needs no Xcode and no Pillow)
 
 ## Project conventions
 
-Rules that apply only to this repository. Delete this section if there are none.
+- The skill is `src/apple-hig/`. It must work alone when only that folder is copied or linked. The top-level `scripts/`
+  and `tests/` are for maintaining it.
+- **Numbers come by script.** `scripts/extract_values.py` writes `src/apple-hig/data/hig-values.json`. Never edit that
+  file by hand and never add a number from memory.
+- **Reference files:** at most 150 lines, in our own words, with the page name in brackets after each rule. Keep Apple's
+  soft wording soft ("in general", "consider"). A page digest names its snapshot date and its pages at the top.
+- **Apple's text never goes into git.** `snapshot/` is ignored on purpose. Run `tests/test_references.py` with a
+  snapshot in place before a change to a reference file ships: it compares numbers, names and wording with the pages.
+- A new audit rule gets a planted fault in `tests/fixtures/*-faults` and a correct twin in `*-clean`.
+- The repository's text names no agent tool: write "agent skill" or "coding agent".
+
+## Refresh from Apple's pages
+
+1. `python3 scripts/snapshot.py snapshot/<date>`
+2. `python3 scripts/extract_values.py snapshot/<date>-text src/apple-hig/data/hig-values.json --date <date>`
+3. Compare the new text with the old one: `diff -rq snapshot/<old>-text snapshot/<date>-text`
+4. Update the reference files whose pages changed, and the date in all of them. Then run the tests.
+
+## Traps
+
+- The Swift check needs Xcode with an iOS simulator SDK. It type-checks the prototype. `scripts/check_prototype.py`
+  builds and runs it.
+- Apple's website hides tabs and platform sections until a click. Read pages with `hig_page.py`, not from the website.
 
 <!-- buildexlabs-standard:start (copy of src/agents-block.md in BuildexLabsAI/.github; edit it there, not here) -->
 ## BuildexLabsAI repository standard

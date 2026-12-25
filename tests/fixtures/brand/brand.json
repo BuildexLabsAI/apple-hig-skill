@@ -1,0 +1,4 @@
+{"name": "Example Notes", "bundle": "com.example.notes", "font_design": "rounded",
+ "colors": {"AccentColor": {"light": "#0A5BD3", "dark": "#7FB2FF", "light_high": "#083F92", "dark_high": "#B5D2FF"},
+            "BrandGround": {"light": "#FFFFFF", "dark": "#101418"}},
+ "pairs": [["AccentColor", "BrandGround", 4.5]]}
