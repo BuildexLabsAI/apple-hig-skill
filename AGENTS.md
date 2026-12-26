@@ -20,7 +20,8 @@ An agent skill that designs and audits app interfaces by Apple's Human Interface
 - **Reference files:** at most 150 lines, in our own words, with the page name in brackets after each rule. Keep Apple's
   soft wording soft ("in general", "consider"). A page digest names its snapshot date and its pages at the top.
 - **Apple's text never goes into git.** `snapshot/` is ignored on purpose. Run `tests/test_references.py` with a
-  snapshot in place before a change to a reference file ships: it compares numbers, names and wording with the pages.
+  snapshot in place before a change to a reference file ships: it compares numbers and names with the pages and finds
+  copied text. It does not check meaning: read each changed rule against Apple's page yourself.
 - A new audit rule gets a planted fault in `tests/fixtures/*-faults` and a correct twin in `*-clean`.
 - The repository's text names no agent tool: write "agent skill" or "coding agent".
 

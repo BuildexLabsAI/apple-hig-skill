@@ -12,6 +12,7 @@ struct FaultyView: View {
             Button { close() } label: { // FAULT no-label target-minimum
                 Image(systemName: "xmark").frame(width: 20, height: 20)
             }
+            Button { close() } label: { Image(systemName: "xmark") }.accessibilityLabel("") // FAULT no-label
             Button("Next") { next() }.frame(width: 120, height: 36) // FAULT target-default
             Circle().rotationEffect(.degrees(spin ? 360 : 0))
                 .animation(.linear.repeatForever(), value: spin) // FAULT motion-ignored
@@ -23,6 +24,9 @@ struct FaultyView: View {
 
 final class OldLabel: UIView {
     func place(_ label: UILabel) {
+        let scaled = UIFont.systemFont(ofSize: 17)
+        label.font = UIFontMetrics.default.scaledFont(for: scaled)
+        label.font = .systemFont(ofSize: 17) // FAULT fixed-type
         label.leftAnchor.constraint(equalTo: leftAnchor).isActive = true // FAULT left-right
     }
 }

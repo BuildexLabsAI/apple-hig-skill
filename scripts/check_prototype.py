@@ -3,7 +3,8 @@
     python3 scripts/check_prototype.py
 
 Needs Pillow, and Xcode with an iOS 26 or later simulator of both kinds. Each tab is opened in light, in dark, and at the largest
-text size. Pictures go to outputs/prototype-shots/. Exit code 1 when the app does not build, does not start or stops.
+text size. Pictures go to outputs/prototype-shots/. Exit code 1 when the app does not build, does not start, stops, or
+shows only the home screen or the same screen on two tabs.
 Appearance and text size go back to what they were. The simulators stay on, with the app open.
 """
 import json
@@ -15,7 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = ROOT / "outputs" / "prototype-test"
@@ -55,8 +56,14 @@ def pick(kind: str) -> dict:
     return max(found, key=lambda f: f[:4])[-1]
 
 
-def photograph(udid: str, path: Path, wait=60):
-    """Save the screen once the app has drawn itself: not one flat color, and the same twice in a row."""
+def differ(a: Image.Image, b: Image.Image) -> bool:
+    """Whether two screens show different things: more than a ticking clock or a blinking cursor."""
+    a, b = (p.convert("L").resize((60, 120)) for p in (a, b))
+    return sum(ImageChops.difference(a, b).histogram()[12:]) > 60 * 120 * 0.02
+
+
+def photograph(udid: str, path: Path, home=None, wait=60) -> Image.Image:
+    """Save the screen once it has drawn itself: not one flat color, the same twice in a row, and not the home screen."""
     last, end = None, time.monotonic() + wait
     while time.monotonic() < end:
         time.sleep(1)
@@ -66,10 +73,10 @@ def photograph(udid: str, path: Path, wait=60):
             box = (shot.width // 20, shot.height // 12, shot.width * 19 // 20, shot.height * 19 // 20)
             view = shot.convert("RGB").crop(box)
         flat = all(low == high for low, high in view.getextrema())
-        if not flat and last == view.tobytes():
-            return
+        if not flat and last == view.tobytes() and (home is None or differ(view, home)):
+            return view
         last = view.tobytes()
-    raise RuntimeError(f"the screen stayed empty or kept changing for {wait} s: {path.name}")
+    raise RuntimeError(f"the screen stayed empty, kept changing or showed only the home screen for {wait} s: {path.name}")
 
 
 def shoot(kind: str, app: Path) -> str:
@@ -82,17 +89,32 @@ def shoot(kind: str, app: Path) -> str:
         for appearance, text in STATES:
             simctl("ui", udid, "appearance", appearance)
             simctl("ui", udid, "content_size", text or size)
+            try:
+                simctl("terminate", udid, BUNDLE)
+            except RuntimeError:
+                pass  # it was not running
+            home, seen = photograph(udid, SHOTS / f"{kind.lower()}-home.png"), {}
             for tab in TABS:
                 started = simctl("launch", "--terminate-running-process", udid, BUNDLE, "-screen", tab)
                 name = f"{kind.lower()}-{tab}-{appearance}{'-largest' if text else ''}.png"
-                photograph(udid, SHOTS / name)
+                seen[tab] = photograph(udid, SHOTS / name, home)
                 try:
                     os.kill(int(started.rsplit(":", 1)[1]), 0)
                 except ProcessLookupError:
                     raise RuntimeError(f"the app stopped by itself: {name}") from None
+                for other in seen:
+                    if other != tab and not differ(seen[tab], seen[other]):
+                        raise RuntimeError(f"{tab} and {other} look the same: {name}")
     finally:
-        simctl("ui", udid, "appearance", look)
-        simctl("ui", udid, "content_size", size)
+        first = sys.exc_info()[1]
+        left = [str(first)] if first else []
+        for setting, value in (("appearance", look), ("content_size", size)):
+            try:
+                simctl("ui", udid, setting, value)
+            except RuntimeError as e:
+                left.append(f"{setting} was not put back to {value}: {e}")
+        if len(left) > bool(first):
+            raise RuntimeError("; ".join(left))
     return f"{device['name']} {udid}"
 
 

@@ -2,7 +2,8 @@
 
 Always: each file's length, its snapshot line, real file and page names. With a local snapshot (snapshot/<date>-text,
 not in git, see scripts/snapshot.py): every number stands on a page the line names, every API name exists on Apple's
-pages, and no run of 12 words is Apple's own text.
+pages, and no run of 12 words is Apple's own text. It cannot tell "at least" from "at most": whoever changes a rule
+reads it against Apple's page.
 """
 import json
 import re

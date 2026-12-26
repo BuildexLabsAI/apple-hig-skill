@@ -8,6 +8,10 @@ struct CleanView: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text("UIScreen.main.bounds .preferredColorScheme(.dark)").font(.body).foregroundStyle(.secondary)
+            Text(#"Say "hi" .preferredColorScheme(.dark)"#).font(.body)
+            Text(##"""
+                A "#quoted"# line .font(.system(size: 9))
+                """##)
             Text("Brand").font(.custom("Brand Sans", size: 17, relativeTo: .body))
             Button { close() } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
                 .accessibilityLabel("Close")
@@ -18,5 +22,13 @@ struct CleanView: View {
         }
         .toolbarBackground(.hidden, for: .navigationBar)
         .environment(\.colorScheme, .light)
+    }
+}
+
+final class CleanLabel: UIView {
+    func place(_ label: UILabel, _ metrics: UIFontMetrics) {
+        let base = UIFont.systemFont(ofSize: 17)
+        label.font = metrics.scaledFont(for: base)
+        label.font = metrics.scaledFont(for: .systemFont(ofSize: 17))
     }
 }

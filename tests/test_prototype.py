@@ -58,6 +58,24 @@ def main() -> int:
         (tmp / "mine" / "notes.txt").write_text("keep")
         want(make(BRAND, tmp / "mine", "--force").returncode != 0 and len(list((tmp / "mine").iterdir())) == 1, "wrote into someone's folder")
 
+        foreign = tmp / "foreign" / "Prototype"
+        foreign.mkdir(parents=True)
+        (foreign / "Brand.swift").write_text("enum Brand {}\n")
+        want(make(BRAND, foreign.parent, "--force").returncode != 0 and len(list(foreign.parent.rglob("*"))) == 2, "wrote into another project")
+        linked, other = tmp / "linked", tmp / "elsewhere"
+        make(BRAND, linked)
+        shutil.move(linked / "Prototype" / "Screens", other)
+        (linked / "Prototype" / "Screens").symlink_to(other)
+        (other / "NotesScreen.swift").write_text("keep")
+        want(make(BRAND, linked, "--force").returncode != 0 and (other / "NotesScreen.swift").read_text() == "keep", "wrote through a link")
+        for change in ({"pairs": None}, {"pairs": [[["AccentColor"], "AccentColor", 3]]}, {"bundle": "com.ex\u00e4mple.app"}, {"bundle": "com.a_b.app"}):
+            (tmp / "odd.json").write_text(json.dumps({**brand, **change}))
+            odd = make(tmp / "odd.json", tmp / "odd")
+            want(odd.returncode != 0 and "Traceback" not in odd.stderr and not (tmp / "odd").exists(), f"{change} crashed or passed")
+        (tmp / "name.json").write_text(json.dumps({**brand, "name": "__BUNDLE__"}))
+        make(tmp / "name.json", tmp / "name")
+        want('"__BUNDLE__"' in (tmp / "name/Prototype.xcodeproj/project.pbxproj").read_text(), "the name was replaced by the bundle id")
+
         run(sys.executable, SCRIPTS / "audit_code.py", app, "--out", tmp / "audit", "--platform", "ios")
         found = json.loads((tmp / "audit" / "findings.json").read_text())["findings"]
         want(not found, f"the template has findings: {[f['rule'] for f in found]}")

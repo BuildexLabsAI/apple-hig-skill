@@ -9,9 +9,9 @@ Whoever looks at the picture writes the boxes, in image pixels, as a JSON spec:
      {"label": "Close button", "kind": "target", "box": [x, y, w, h]},                          the tappable area as drawn
      {"label": "Two prominent buttons", "kind": "note", "list": "differs", "box": [x, y, w, h], "why": "", "fix": "", "page": "buttons"}]}
 
-Add "system": true to an item the system draws: a system color, or a standard component nobody restyled. Know it from
-the code, never from the look. Its findings go to "Differs": the app did not choose the value, and system colors have a
-stronger version for Increase Contrast.
+Add "system": true to a text or icon in a color the system chose: a system color, or a standard component nobody
+restyled. Know it from the code, never from the look. Its contrast then goes to "Differs": system colors have a stronger
+version for Increase Contrast. Sizes are judged as always. Leave "size" out when the system picks it and you do not know it.
 
 Contrast limits: 4.5:1 for text up to 17 pt; 3:1 from 18 pt and for bold text [accessibility]. Icons use 3:1, which is
 WCAG 1.4.11, not a number the HIG gives. A ratio within 0.3 of the limit is marked borderline: it is a pixel estimate.
@@ -20,6 +20,7 @@ Usage: python3 audit_image.py <picture> <spec.json> --out <dir>
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -30,6 +31,34 @@ from lib import hig  # noqa: E402
 from lib.pixels import draw_markers, measure_contrast  # noqa: E402
 
 KINDS = ("text", "icon", "target", "note")
+
+
+def number(v) -> bool:
+    return type(v) in (int, float) and math.isfinite(v)
+
+
+def valid(item, n: int):
+    """A clear stop on an item the audit cannot read."""
+    if not isinstance(item, dict):
+        raise SystemExit(f"item {n} is not an object with label, kind and box")
+    name = f"item {n} ({item.get('label', 'no label')})"
+    if item.get("kind") not in KINDS:
+        raise SystemExit(f"{name}: unknown kind {item.get('kind')}, one of {', '.join(KINDS)}")
+    box = item.get("box")
+    if not isinstance(box, list) or len(box) != 4 or not all(number(v) for v in box) or min(box[2:]) <= 0:
+        raise SystemExit(f"{name} needs a box: [x, y, width, height] in image pixels, width and height over 0")
+    if item.get("size") is not None and not (number(item["size"]) and item["size"] > 0):
+        raise SystemExit(f"{name}: size is a number of points")
+    for key in ("bold", "system"):
+        if not isinstance(item.get(key, False), bool):
+            raise SystemExit(f"{name}: {key} is true or false")
+    if item.get("list", "differs") not in ("broken", "differs"):
+        raise SystemExit(f"{name}: list is broken or differs")
+    if item.get("severity", "minor") not in tuple(hig.SEVERITY):
+        raise SystemExit(f"{name}: severity is one of {', '.join(hig.SEVERITY)}")
+    for key in ("label", "why", "fix", "page"):
+        if not isinstance(item.get(key, ""), str):
+            raise SystemExit(f"{name}: {key} is text")
 
 
 def check(img, item, scale, lim):
@@ -96,26 +125,23 @@ def main() -> int:
     clear = img.getextrema()[3][0] < 255
     img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img).convert("RGB")
     platform, scale = spec.get("platform", "ios"), spec.get("scale")
-    if platform not in hig.PLATFORMS:
+    if not isinstance(platform, str) or platform not in hig.PLATFORMS:
         raise SystemExit(f"unknown platform {platform}: one of {', '.join(hig.PLATFORMS)}")
-    if not isinstance(scale, (int, float)) or scale <= 0:
+    if not number(scale) or scale <= 0:
         raise SystemExit("the spec needs a scale: image pixels per point (3 for most iPhone screenshots)")
+    for n, item in enumerate(spec["items"], 1):
+        valid(item, n)
     lim = hig.limits(platform)
     found, measured = [], []
     missing = ["Dynamic Type, Reduce Motion, VoiceOver labels and dark mode: one picture cannot show them."]
     if clear:
         missing.append("Transparent parts of the picture were measured on white: use a picture with its real background.")
     for item in spec["items"]:
-        if item.get("kind") not in KINDS:
-            raise SystemExit(f"unknown kind {item.get('kind')}: one of {', '.join(KINDS)}")
-        box = item.get("box")
-        if not isinstance(box, list) or len(box) != 4 or not all(isinstance(v, (int, float)) for v in box):
-            raise SystemExit(f"{item.get('label', item['kind'])} needs a box: [x, y, width, height] in image pixels")
         new, seen, note = check(img, item, scale, lim)
-        if item.get("system") is True and item["kind"] != "note":
-            for f in new:
-                f.update(list="differs", severity="minor", why=f["why"] + " The system draws this part, so it is not a fault of the app.",
-                         fix="Nothing to correct. Look at it with Increase Contrast and larger text; if the content matters, use a stronger system style.")
+        if item.get("system"):
+            for f in (f for f in new if f["rule"] == "contrast"):
+                f.update(list="differs", severity="minor", why=f["why"] + " The system chose this color, not the app.",
+                         fix="Look at it with Increase Contrast and larger text; if the content matters, use a stronger system style.")
         found += new
         measured += [seen] if seen else []
         missing += [note] if note else []

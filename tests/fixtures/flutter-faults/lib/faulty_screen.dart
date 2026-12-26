@@ -15,6 +15,7 @@ class FaultyScreen extends StatelessWidget {
         Container(color: const Color(0xFFEE3366)), // FAULT literal-color
         const Padding(padding: EdgeInsets.only(left: 16)), // FAULT left-right
         IconButton(onPressed: () {}, icon: const Icon(Icons.close)), // FAULT no-label
+        IconButton(tooltip: '', onPressed: () {}, icon: const Icon(Icons.close)), // FAULT no-label
         Switch(value: true, onChanged: (_) {}), // FAULT not-native
         TextButton(style: TextButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap), onPressed: () {}, child: const Text('Go')), // FAULT target-shrunk
       ]),

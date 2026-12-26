@@ -34,9 +34,10 @@ xcrun simctl io booted screenshot <file>.png
    area, then your own findings as notes with their page.
 3. Run the script. Ratios are pixel estimates; one within 0.3 of the limit is marked borderline: confirm it from the
    color values in the code before calling it a fault.
-4. Mark what the system draws with `"system": true` when the code shows a system color or an untouched standard
-   component. Apple's own secondary text, placeholders and tab labels can measure under the limits: those go to Differs.
-   From a picture alone you cannot know it: leave the mark out and say so.
+4. Mark text and icons with `"system": true` when the code shows a system color or an untouched standard component.
+   Apple's own secondary text and placeholders can measure under the contrast limit: that goes to Differs. Sizes stay
+   judged, so leave `size` out when the system picks it. From a picture alone you cannot know where the color comes from:
+   leave the mark out and say so.
 5. A target box shows the drawn control. Its hit region can be larger: with code at hand, check before reporting.
 
 Colors over Liquid Glass or a picture change with what scrolls behind: take the screenshot at the worst place.

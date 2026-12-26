@@ -32,14 +32,26 @@ def blank(src: str, swift: bool) -> str:
                 step = 1 if src.startswith("/*", j) else -1 if src.startswith("*/", j) else 0
                 depth, j = depth + step, j + (2 if step else 1)
             out.append(hide(src[i:j]))
+        elif swift and (raw := re.compile(r'(#+)("""|")').match(src, i)):  # #"raw"#: only the same end closes it
+            end, start = raw[2] + raw[1], raw.end()
+            j = src.find(end, start)
+            line = src.find("\n", i) if raw[2] == '"' else -1
+            if closed := j >= 0 and not 0 <= line < j:
+                inner, j = src[start:j], j + len(end)
+            else:
+                j = line if line >= 0 else n
+                inner = src[start:j]
+            out.append(hide(raw[1]) + raw[2] + ("s" + hide(inner[1:]) if inner.strip() and inner[0] != "\n" else hide(inner))
+                       + (raw[2] + hide(raw[1]) if closed else ""))
         elif src[i] == '"' or (src[i] == "'" and not swift):
             quote = src[i]
             end = quote * 3 if src.startswith(quote * 3, i) else quote
             j = i + len(end)
+            raw_dart = not swift and re.search(r"(?<!\w)r$", src[max(0, i - 2):i])  # r'\' : a backslash is only a backslash
             while j < n and not src.startswith(end, j):
                 if src[j] == "\n" and len(end) == 1:
                     break
-                j += 2 if src[j] == "\\" else 1
+                j += 2 if src[j] == "\\" and not raw_dart else 1
             j = min(n, j + len(end)) if src.startswith(end, j) else min(j, n)
             body = src[i:j]
             # A string that holds text keeps one letter, so an empty label can be told from a real one.
@@ -85,9 +97,22 @@ def swift_view(code: str, start: int) -> tuple[str, str]:
     return code[start:body_end], code[body_end:j]
 
 
+def named(code: str) -> bool:
+    """An accessibility label that is not an empty string."""
+    return bool(re.search(r'\baccessibilityLabel\((?!\s*(?:Text\(\s*(?:verbatim:\s*)?)?"\s*")', code))
+
+
+def scaled(code: str, at: int) -> bool:
+    """Whether the UIKit font at `at` goes through UIFontMetrics: inside scaledFont(...), or by the name it is given."""
+    if any(s.start() < at < closing(code, s.end() - 1) for s in re.finditer(r"\bscaledFont\(", code)):
+        return True
+    given = re.search(r"\b(?:let|var)\s+(\w+)[^=]*=[^=]*$", code[code.rfind("\n", 0, at) + 1:at])
+    return bool(given and re.search(rf"\bscaledFont\(\s*for:\s*{given[1]}\b", code))
+
+
 class Scan:
     def __init__(self, lim):
-        self.lim, self.hits, self.files = lim, {}, 0
+        self.lim, self.hits, self.files, self.loops = lim, {}, 0, []
 
     def add(self, rule, rel, code, pos, detail=""):
         self.hits.setdefault(rule, []).append((f"{rel}:{code.count(chr(10), 0, pos) + 1}", detail))
@@ -110,6 +135,13 @@ class Scan:
         elif side < good:
             self.add("target-default", rel, code, pos, f"{side:g} pt")
 
+    def motion(self, pattern, setting, rel, code):
+        """A loop in a file that never reads the setting is a fault; in one that does, a person checks each loop."""
+        if not re.search(setting, code):
+            self.each("motion-ignored", pattern, rel, code)
+        else:
+            self.loops += [f"{rel}:{code.count(chr(10), 0, m.start()) + 1}" for m in re.finditer(pattern, code)]
+
     def swift(self, rel, code):
         self.sizes(r"\.system\(\s*size:\s*" + NUM, rel, code)
         self.sizes(r"\bsystemFont\(\s*ofSize:\s*" + NUM, rel, code)
@@ -118,7 +150,7 @@ class Scan:
             self.each("fixed-type", r"\.system\(\s*size:\s*(\d[\d.]*)", rel, code)
             self.each("fixed-type", r"\.custom\([^)]*?fixedSize:\s*(\d[\d.]*)", rel, code)
             for m in re.finditer(r"\bsystemFont\(\s*ofSize:\s*(\d[\d.]*)", code):
-                if "UIFontMetrics" not in code:
+                if not scaled(code, m.start()):
                     self.add("fixed-type", rel, code, m.start(), m.group(1))
         self.each("light-weight", r"\b(?:[wW]eight\(\s*|weight:\s*)\.(ultraLight|thin|light)\b", rel, code)
         self.each("device-layout", r"\b(userInterfaceIdiom|UIScreen\.main\.bounds|UIDevice\.current\.orientation)\b", rel, code)
@@ -128,12 +160,11 @@ class Scan:
         self.each("forced-appearance", r"\.preferredColorScheme\(\s*\.(light|dark)", rel, code)
         self.each("forced-appearance", r"\boverrideUserInterfaceStyle\s*=\s*\.(light|dark)", rel, code)
         self.each("bar-background", r"\.toolbarBackground\(\s*(?!\.hidden|\.automatic|Visibility)([\w.]+)", rel, code)
-        if re.search(r"\.repeatForever\b", code) and not re.search(r"accessibilityReduceMotion|isReduceMotionEnabled", code):
-            self.each("motion-ignored", r"\.(repeatForever)\b", rel, code)
+        self.motion(r"\.(repeatForever)\b", r"accessibilityReduceMotion|isReduceMotionEnabled", rel, code)
         for m in re.finditer(r"\bButton(?=\s*[({])", code):
             view, chain = swift_view(code, m.end())
-            if "Image(" in view and not re.search(r"\b(Text|Label)\(", view) and not re.match(r'\s*\(\s*(?:"s|\w+\s*[,)])', view) \
-                    and "accessibilityLabel" not in view + chain and "accessibilityHidden(true" not in chain:
+            if "Image(" in view and not re.search(r'\b(Text|Label)\((?!\s*"\s*")', view) and not re.match(r'\s*\(\s*(?:"s|\w+\s*[,)])', view) \
+                    and not named(view + chain) and "accessibilityHidden(true" not in chain:
                 self.add("no-label", rel, code, m.start())
             if "contentShape" in view + chain or re.search(r"\.padding\b", view + chain):
                 continue  # the hit region may be larger than the frame: measure it on a screenshot
@@ -152,13 +183,13 @@ class Scan:
         self.each("forced-appearance", r"\bthemeMode:\s*ThemeMode\.(light|dark)\b", rel, code)
         self.each("not-native", r"\b(Switch|Slider|Checkbox|Radio|CircularProgressIndicator|AlertDialog)\(", rel, code)
         self.each("target-shrunk", r"\b(MaterialTapTargetSize\.shrinkWrap|VisualDensity\.compact)\b", rel, code)
-        if ".repeat(" in code and "reduceMotion" not in code:
-            self.each("motion-ignored", r"\.(repeat)\(", rel, code)
-        named = [(m.end(), closing(code, m.end() - 1)) for m in re.finditer(r"\b(?:Semantics|Tooltip)\(", code)]
-        named = [(a, b) for a, b in named if re.search(r"\b(label|message)\s*:", code[a:b])]
+        self.motion(r"\.(repeat)\(", "reduceMotion", rel, code)
+        labels = [(m.end(), closing(code, m.end() - 1)) for m in re.finditer(r"\b(?:Semantics|Tooltip)\(", code)]
+        real = r"""\s*:(?!\s*(["'])\s*\1\s*[,)])"""  # a text that is not an empty string
+        labels = [(a, b) for a, b in labels if re.search(r"\b(?:label|message)" + real, code[a:b])]
         for m in re.finditer(r"\bIconButton(?:\.\w+)?\(", code):
             args = code[m.end():closing(code, m.end() - 1)]
-            if not re.search(r"\b(tooltip|semanticLabel)\s*:", args) and not any(a <= m.start() < b for a, b in named):
+            if not re.search(r"\b(?:tooltip|semanticLabel)" + real, args) and not any(a <= m.start() < b for a, b in labels):
                 self.add("no-label", rel, code, m.start())
 
     def plist(self, rel, text):
@@ -238,6 +269,9 @@ def main() -> int:
     missing = ["Contrast, real hit regions and clipped text: take simulator screenshots and run audit_image.py.",
                "Hierarchy, grouping, wording and the choice of component: read the screens against the reference files.",
                "Buttons with padding or a contentShape: their hit region cannot be read from the code."]
+    if scan.loops:
+        missing.append("Repeating animations in files that read Reduce Motion: check that each one obeys it: "
+                       + ", ".join(scan.loops[:5]) + (f" and {len(scan.loops) - 5} more" if len(scan.loops) > 5 else ""))
     if ".dart" in kinds:
         missing.append("Sizes and colors a Flutter theme sets elsewhere: check the theme file by hand.")
     hig.write(args.out, f"HIG audit of code: {args.project.name}", f"{lim['platform']} · {scan.files} files", hig.number(found), missing,
