@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import hig  # noqa: E402
 
-SKIP = re.compile(r"/(\.build|Pods|Carthage|DerivedData|build|\.dart_tool|node_modules|[^/]*Tests)/|\.(g|freezed|mocks)\.dart$|/l10n/")
+SKIP = re.compile(r"/(\.build|Pods|Carthage|DerivedData|build|\.dart_tool|node_modules|[^/]*Tests|tests?|integration_test|test_driver)/|_test\.dart$|\.(g|freezed|mocks)\.dart$|/l10n/")
 NUM = r"(\d+(?:\.\d+)?)"
 
 
@@ -121,6 +121,7 @@ def scaled(code: str, at: int) -> bool:
 class Scan:
     def __init__(self, lim):
         self.lim, self.hits, self.files, self.loops = lim, {}, 0, []
+        self.folded = False  # Flutter: some file turns iPhone's reduceMotion into disableAnimations for the whole app
 
     def add(self, rule, rel, code, pos, detail=""):
         self.hits.setdefault(rule, []).append((f"{rel}:{code.count(chr(10), 0, pos) + 1}", detail))
@@ -191,7 +192,8 @@ class Scan:
         self.each("forced-appearance", r"\bthemeMode:\s*ThemeMode\.(light|dark)\b", rel, code)
         self.each("not-native", r"\b(Switch|Slider|Checkbox|Radio|CircularProgressIndicator|AlertDialog)\(", rel, code)
         self.each("target-shrunk", r"\b(MaterialTapTargetSize\.shrinkWrap|VisualDensity\.compact)\b", rel, code)
-        self.motion(r"\.(repeat)\(", "reduceMotion", rel, code)
+        # A name with a capital before .repeat( is a class, not an animation controller.
+        self.motion(r"(?:(?<!\w)_?[a-z]\w*[!?]?|[)\].])\s*\.(repeat)\(", "reduceMotion|disableAnimations" if self.folded else "reduceMotion", rel, code)
         labels = [(m.end(), closing(code, m.end() - 1)) for m in re.finditer(r"\b(?:Semantics|Tooltip)\(", code)]
         real = r"""\s*:(?!\s*(["'])\s*\1\s*[,)])"""  # a text that is not an empty string
         labels = [(a, b) for a, b in labels if re.search(r"\b(?:label|message)" + real, code[a:b])]
@@ -199,6 +201,16 @@ class Scan:
             args = code[m.end():closing(code, m.end() - 1)]
             if not re.search(r"\b(?:tooltip|semanticLabel)" + real, args) and not any(a <= m.start() < b for a, b in labels):
                 self.add("no-label", rel, code, m.start())
+
+        merged = [(m.end(), closing(code, m.end() - 1)) for m in re.finditer(r"\bMergeSemantics\(", code)]
+        for m in re.finditer(r"\b(?:Cupertino|Range)?Slider(?:\.adaptive)?\((?!\s*\{)", code):
+            args = code[m.end():closing(code, m.end() - 1)]
+            if not re.search(r"\blabels?" + real, args) and not any(a <= m.start() < b for a, b in labels + merged):
+                self.add("slider-name", rel, code, m.start())
+        for m in re.finditer(r"\bFittedBox\(", code):
+            args = code[m.end():closing(code, m.end() - 1)]
+            if re.search(r"\b(?:Text|RichText|Text\.rich)\(", args) and "BoxFit.none" not in args:
+                self.add("text-shrunk", rel, code, m.start())
 
     def plist(self, rel, text):
         for key in re.finditer(r"<key>UISupportedInterfaceOrientations(~ipad)?</key>\s*<array>(.*?)</array>", text, re.S):
@@ -223,8 +235,12 @@ def rules(lim) -> dict:
                           "Keep the padded tap target.", "accessibility"),
         "no-label": ("broken", "major", "Icon-only button without a label", "VoiceOver has no name to read for it.",
                      "Add accessibilityLabel, or use Label with an icon-only style; in Flutter add a tooltip or Semantics label.", "voiceover"),
+        "slider-name": ("broken", "major", "Slider without a name", "VoiceOver reads a percentage and does not say of what.",
+                        "Wrap it in MergeSemantics with Semantics(label:), and give the value in words with semanticFormatterCallback.", "voiceover"),
+        "text-shrunk": ("differs", "minor", "Text shrunk to fit its box", "FittedBox takes back the size a person chose when the text gets longer than the box.",
+                        "Let the text wrap or the box grow, and look at the screen at the largest text size.", "typography"),
         "motion-ignored": ("broken", "major", "Endless animation that ignores Reduce Motion", "With Reduce Motion on, automatic and repeating motion must be reduced.",
-                           "Read accessibilityReduceMotion; in Flutter read accessibilityFeatures.reduceMotion, and stop the loop.", "accessibility"),
+                           "Read accessibilityReduceMotion; in Flutter read accessibilityFeatures.reduceMotion (iPhone never sets disableAnimations), and stop the loop.", "accessibility"),
         "device-layout": ("broken", "minor", "Layout decided by device or orientation", "Neither says how much space the app has; size classes do.",
                           "Decide by horizontal and vertical size class, or by the space the view gets.", "layout"),
         "orientation-lock": ("differs", "minor", "Orientation locked", "Even a locked app must resize well across windows and devices.",
@@ -255,10 +271,12 @@ def main() -> int:
     paths = sorted(root.rglob("*")) if args.project.is_dir() else [args.project]
     lim = hig.limits(args.platform)
     scan, kinds = Scan(lim), set()
+    paths = [p for p in paths if p.is_file() and not SKIP.search("/" + p.relative_to(root).as_posix())]
+    for path in (p for p in paths if p.suffix == ".dart"):
+        code = blank(path.read_text(errors="replace"), False)
+        scan.folded |= bool(re.search(r"\breduceMotion\b", code) and re.search(r"\bcopyWith\([^;]*\bdisableAnimations:", code))
     for path in paths:
         rel = path.relative_to(root).as_posix()
-        if SKIP.search("/" + rel) or not path.is_file():
-            continue
         if path.suffix in (".swift", ".dart"):
             code = blank(path.read_text(errors="replace"), path.suffix == ".swift")
             (scan.swift if path.suffix == ".swift" else scan.dart)(rel, code)
@@ -276,7 +294,8 @@ def main() -> int:
             found.append(hig.finding(rule, lst, severity, f"{what} ({len(hits)})", shown, why, fix, page, places=[w for w, _ in hits]))
     missing = ["Contrast, real hit regions and clipped text: take simulator screenshots and run audit_image.py.",
                "Hierarchy, grouping, wording and the choice of component: read the screens against the reference files.",
-               "Buttons with padding or a contentShape: their hit region cannot be read from the code."]
+               "Buttons with padding or a contentShape: their hit region cannot be read from the code.",
+               "Test folders are left out: nobody sees them."]
     if scan.loops:
         missing.append("Repeating animations in files that read Reduce Motion: check that each one obeys it: "
                        + ", ".join(scan.loops[:5]) + (f" and {len(scan.loops) - 5} more" if len(scan.loops) > 5 else ""))

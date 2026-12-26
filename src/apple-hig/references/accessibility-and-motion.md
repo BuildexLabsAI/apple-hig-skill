@@ -119,8 +119,8 @@ The values Accessibility Inspector uses, from WCAG Level AA [accessibility]:
   locale (white can mean grief or purity) [inclusion].
 
 ## Conflicts and gaps in the pages
-- Small bold text fits two rows of the contrast table: 4.5:1 (up to 17 pt, all weights) and 3:1 (bold, all sizes)
-  [accessibility]. Dark Mode asks 4.5:1 of everything [dark-mode]. Use 4.5:1 for small bold text and say why.
+- Small bold text fits two rows of the contrast table: 4.5:1 and 3:1 [accessibility]. Dark Mode asks 4.5:1 of everything
+  [dark-mode]. Design it for 4.5:1; in an audit 3:1 to 4.5:1 is a remark, under 3:1 a fault, as in `audit_image.py`.
 - The table says "18 pts", not "18 and above" [accessibility]; reading it as 18 pt and larger is an interpretation.
 - iOS control size: 44x44 pt is the default, not the minimum, which is 28x28 pt [accessibility]. Under 44 is a remark,
   under 28 is a fault.

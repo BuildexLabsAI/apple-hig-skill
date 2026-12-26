@@ -13,6 +13,10 @@ class CleanScreen extends StatelessWidget {
       Padding(padding: const EdgeInsetsDirectional.only(start: 16), child: Container(color: Colors.transparent)),
       IconButton(tooltip: 'Close', onPressed: () {}, icon: const Icon(Icons.close)),
       Semantics(label: 'Share', child: IconButton(onPressed: () {}, icon: const Icon(Icons.share))),
+      MergeSemantics(child: Column(children: [const Text('Volume'), Slider.adaptive(value: 3, onChanged: (_) {})])),
+      Semantics(label: 'Volume', child: CupertinoSlider(value: 3, onChanged: (_) {})),
+      Slider.adaptive(label: 'Volume', value: 3, onChanged: (_) {}),
+      const FittedBox(child: Icon(Icons.share)),
       Switch.adaptive(value: true, onChanged: (_) {}),
     ]);
   }

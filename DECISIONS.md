@@ -3,6 +3,7 @@
 Choices that neither the code nor the git log shows, newest first. One line each:
 `YYYY-MM-DD: the decision, and why.`
 
+- 2026-12-26: A Flutter loop that reads only `disableAnimations` is broken unless some file passes iPhone's `reduceMotion` on to it: the engine never sets the first on iPhone, and the first real audit (FORG) showed both cases matter.
 - 2026-12-25: Two audit lists, "Broken" and "Differs from the HIG", plus "Not measured": same as the Material 3 skill, so a reader learns one report.
 - 2026-12-25: A control under Apple's default size but over the minimum differs, and only one under the minimum is broken: the pages give both numbers and the buttons page repeats only the larger one.
 - 2026-12-25: Large or bold text between 3:1 and 4.5:1 differs, not broken: the accessibility page accepts 3:1, the Dark Mode page asks for 4.5:1.

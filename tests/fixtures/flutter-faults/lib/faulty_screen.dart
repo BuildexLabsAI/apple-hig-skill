@@ -17,6 +17,10 @@ class FaultyScreen extends StatelessWidget {
         IconButton(onPressed: () {}, icon: const Icon(Icons.close)), // FAULT no-label
         IconButton(tooltip: '', onPressed: () {}, icon: const Icon(Icons.close)), // FAULT no-label
         Switch(value: true, onChanged: (_) {}), // FAULT not-native
+        Slider(value: 3, onChanged: (_) {}), // FAULT slider-name not-native
+        Semantics(label: '', child: Slider.adaptive(value: 3, onChanged: (_) {})), // FAULT slider-name
+        CupertinoSlider(value: 3, onChanged: (_) {}), // FAULT slider-name
+        const FittedBox(fit: BoxFit.scaleDown, child: Text('A long label')), // FAULT text-shrunk
         TextButton(style: TextButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap), onPressed: () {}, child: const Text('Go')), // FAULT target-shrunk
       ]),
     );

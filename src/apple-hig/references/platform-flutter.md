@@ -25,11 +25,11 @@ rules are the same as in SwiftUI; the difference is that Flutter draws its own c
 
 | Rule | In Flutter |
 |---|---|
-| Text follows the person's size | keep `MediaQuery.textScalerOf`; never `TextScaler.noScaling`; no fixed heights around text |
+| Text follows the person's size | keep `MediaQuery.textScalerOf`; never `TextScaler.noScaling`; no fixed heights around text; no `FittedBox` around text |
 | Bold Text | `MediaQuery.boldTextOf` |
-| Reduce Motion | iPhone sets `accessibilityFeatures.reduceMotion`, not `disableAnimations`: read both |
+| Reduce Motion | iPhone sets `accessibilityFeatures.reduceMotion`, not `disableAnimations`: read both, or pass the first on as the second once at the app's root |
 | Increase Contrast | `MediaQuery.highContrastOf` |
-| Names for VoiceOver | `tooltip` on `IconButton`; `Semantics(label:)` on anything drawn |
+| Names for VoiceOver | `tooltip` on `IconButton`; `Semantics(label:)` on anything drawn; a slider needs `MergeSemantics` around the label and the slider, and `semanticFormatterCallback` for its value |
 | Control size | padded tap targets; the HIG's default is in `accessibility-and-motion.md` |
 | Right to left | `EdgeInsetsDirectional`, `AlignmentDirectional`, `TextAlign.start` |
 | Wide windows | `LayoutBuilder` or the window's width, not the device or orientation |
