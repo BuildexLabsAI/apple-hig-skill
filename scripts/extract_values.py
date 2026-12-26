@@ -40,10 +40,12 @@ def tables(text):
 
 
 def whole(head, header, rows):
-    """The rows, or a stop when one has a missing cell or too many."""
+    """The rows, or a stop when one has a missing or empty cell, or too many."""
     for row in rows:
         if len(row) != len(header):
             raise SystemExit(f"{len(row)} cells in a row of {len(header)} under {head!r}: {row}")
+        if not all(row):
+            raise SystemExit(f"an empty cell under {head!r}: {row}")
     return rows
 
 

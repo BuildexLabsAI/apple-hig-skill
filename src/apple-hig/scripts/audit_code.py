@@ -35,6 +35,8 @@ def blank(src: str, swift: bool) -> str:
         elif swift and (raw := re.compile(r'(#+)("""|")').match(src, i)):  # #"raw"#: only the same end closes it
             end, start = raw[2] + raw[1], raw.end()
             j = src.find(end, start)
+            while j >= 0 and src.endswith("\\" + raw[1], start, j):  # \#" is a quote inside the string
+                j = src.find(end, j + 1)
             line = src.find("\n", i) if raw[2] == '"' else -1
             if closed := j >= 0 and not 0 <= line < j:
                 inner, j = src[start:j], j + len(end)
@@ -107,7 +109,13 @@ def scaled(code: str, at: int) -> bool:
     if any(s.start() < at < closing(code, s.end() - 1) for s in re.finditer(r"\bscaledFont\(", code)):
         return True
     given = re.search(r"\b(?:let|var)\s+(\w+)[^=]*=[^=]*$", code[code.rfind("\n", 0, at) + 1:at])
-    return bool(given and re.search(rf"\bscaledFont\(\s*for:\s*{given[1]}\b", code))
+    if not given:
+        return False
+    end, depth = at, 0
+    while end < len(code) and depth >= 0:  # the name lives until its block closes
+        depth += (code[end] == "{") - (code[end] == "}")
+        end += 1
+    return bool(re.search(rf"\bscaledFont\(\s*for:\s*{given[1]}\b", code[at:end]))
 
 
 class Scan:
@@ -163,7 +171,7 @@ class Scan:
         self.motion(r"\.(repeatForever)\b", r"accessibilityReduceMotion|isReduceMotionEnabled", rel, code)
         for m in re.finditer(r"\bButton(?=\s*[({])", code):
             view, chain = swift_view(code, m.end())
-            if "Image(" in view and not re.search(r'\b(Text|Label)\((?!\s*"\s*")', view) and not re.match(r'\s*\(\s*(?:"s|\w+\s*[,)])', view) \
+            if "Image(" in view and not re.search(r'\b(Text|Label)\((?!\s*(?:verbatim:\s*)?"\s*")', view) and not re.match(r'\s*\(\s*(?:"s|\w+\s*[,)])', view) \
                     and not named(view + chain) and "accessibilityHidden(true" not in chain:
                 self.add("no-label", rel, code, m.start())
             if "contentShape" in view + chain or re.search(r"\.padding\b", view + chain):

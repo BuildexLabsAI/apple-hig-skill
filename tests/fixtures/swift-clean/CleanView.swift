@@ -8,7 +8,8 @@ struct CleanView: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text("UIScreen.main.bounds .preferredColorScheme(.dark)").font(.body).foregroundStyle(.secondary)
-            Text(#"Say "hi" .preferredColorScheme(.dark)"#).font(.body)
+            Text(#"A 5" screen .preferredColorScheme(.dark)"#).font(.body)
+            Text(#"A \#"# .preferredColorScheme(.dark) quote"#)
             Text(##"""
                 A "#quoted"# line .font(.system(size: 9))
                 """##)

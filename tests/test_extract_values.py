@@ -30,6 +30,7 @@ HEAD = "## System colors\n| Name | API | Light | Dark | Light high | Dark high |
 if list(ev.color_table(ev.tables(HEAD + RED)[0])["Red"].values()) != ["red"] + ["#FF0000"] * 4:
     bad.append("a whole color row was misread")
 stops("a color cell is gone", lambda: ev.color_table(ev.tables(HEAD + RED.rsplit("| R", 1)[0] + "|")[0]))
+stops("an empty cell", lambda: ev.tables("## T\n| Style | Weight | Size |\n| Body |  | 17 |"))
 stops("a row twice", lambda: ev.color_table(ev.tables(HEAD + RED + "\n" + RED)[0]))
 less = copy.deepcopy(VALUES)
 del less["type"]["macos"]["Body"]

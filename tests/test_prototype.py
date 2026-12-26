@@ -68,6 +68,8 @@ def main() -> int:
         (linked / "Prototype" / "Screens").symlink_to(other)
         (other / "NotesScreen.swift").write_text("keep")
         want(make(BRAND, linked, "--force").returncode != 0 and (other / "NotesScreen.swift").read_text() == "keep", "wrote through a link")
+        (tmp / "door").symlink_to(app)
+        want(make(BRAND, tmp / "door", "--force").returncode != 0, "wrote through a linked output folder")
         for change in ({"pairs": None}, {"pairs": [[["AccentColor"], "AccentColor", 3]]}, {"bundle": "com.ex\u00e4mple.app"}, {"bundle": "com.a_b.app"}):
             (tmp / "odd.json").write_text(json.dumps({**brand, **change}))
             odd = make(tmp / "odd.json", tmp / "odd")

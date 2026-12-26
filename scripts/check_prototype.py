@@ -89,10 +89,9 @@ def shoot(kind: str, app: Path) -> str:
         for appearance, text in STATES:
             simctl("ui", udid, "appearance", appearance)
             simctl("ui", udid, "content_size", text or size)
-            try:
-                simctl("terminate", udid, BUNDLE)
-            except RuntimeError:
-                pass  # it was not running
+            # Closing the app in front leads to the home screen, whatever was open before.
+            simctl("launch", udid, BUNDLE)
+            simctl("terminate", udid, BUNDLE)
             home, seen = photograph(udid, SHOTS / f"{kind.lower()}-home.png"), {}
             for tab in TABS:
                 started = simctl("launch", "--terminate-running-process", udid, BUNDLE, "-screen", tab)

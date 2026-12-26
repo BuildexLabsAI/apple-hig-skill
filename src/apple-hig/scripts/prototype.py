@@ -81,6 +81,8 @@ def check(brand: dict) -> dict:
 
 def refuse_foreign(out: Path):
     """Stop before writing into a folder that is not ours, or through a link that leads out of it."""
+    if out.is_symlink():
+        raise SystemExit(f"{out} is a link: give the folder itself")
     if out.exists() and not out.is_dir():
         raise SystemExit(f"{out} is a file: give a folder")
     if not out.exists() or not any(f.name[0] != "." for f in out.iterdir()):
